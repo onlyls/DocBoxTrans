@@ -13,7 +13,6 @@ export function registerReaderInitializer() {
       state.itemId = reader.itemID;
       // 选区位置：PDF 为 pageIndex+rects，HTML 快照/EPUB 为 WADM 选择器；供点击历史记录跳回原文
       state.position = extractPosition(params.annotation);
-      state.autoTranslated = false;
       addon.hooks.onReaderPopupShow(event);
     },
     config.addonID,

@@ -10,7 +10,6 @@ export interface ReaderState {
   selectedText: string;
   isPdf?: boolean;
   position?: RecordPosition;
-  autoTranslated: boolean;
   resultCleared: boolean;
 }
 
@@ -27,7 +26,6 @@ export function getReaderState(reader: _ZoteroTypes.ReaderInstance): ReaderState
       prefix: `${config.addonRef}-${readerId}`,
       selectedText: "",
       isPdf: reader.type === "pdf",
-      autoTranslated: false,
       resultCleared: false,
     };
     states.set(reader, state);

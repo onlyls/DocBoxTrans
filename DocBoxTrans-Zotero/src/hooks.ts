@@ -19,7 +19,7 @@ import { disposeServicePreferences } from "./modules/servicePreferences";
 import { addSelectionToCombine, createNewTaskFromSelection, translateCombined } from "./modules/translationActions";
 import { subscribeTranslationUpdates } from "./utils/translationEvents";
 
-import { runTranslationTask, stopTranslationTasks } from "./utils/task";
+import { getLastTask, runTranslationTask, stopTranslationTasks } from "./utils/task";
 import { clearReaderStates, getActiveReaderState, getReaderState } from "./modules/readerState";
 
 let unsubscribeTranslationUpdates: (() => void) | undefined;
@@ -242,15 +242,26 @@ function onReaderPopupShow(
     return;
   }
 
-  // 非拼接模式：本次选区会产生新结果，取消「已清空」状态
+  // Zotero 可能重复渲染同一选区。新建任务会取消正在流式输出的请求。
+  const previous = getLastTask(state.itemId, state.readerId);
+  if (previous && !previous.combined && !state.resultCleared &&
+      (previous.status === "processing" || previous.status === "success") &&
+      !(previous.word && getPref("wordMode") === "eudic") &&
+      previous.itemId === state.itemId && previous.originalRaw === state.selectedText &&
+      previous.service === String(getPref("translateSource") || "llm") &&
+      previous.langto === String(getPref("targetLanguage") || "zh-CN") &&
+      JSON.stringify(previous.position) === JSON.stringify(state.position)) {
+    updateReaderPopup();
+    return;
+  }
+
   state.resultCleared = false;
   const task = createNewTaskFromSelection(state);
   const routed = task && routeWord(state, task, event.doc);
   updateReaderPopup();
   // 侧栏「当前翻译」区需即时反映新选区（未翻译时先显示待翻译状态）
   refreshHistoryPanes();
-  if (task && !routed && Boolean(getPref("enableAuto")) && !state.autoTranslated) {
-    state.autoTranslated = true;
+  if (task && !routed && Boolean(getPref("enableAuto"))) {
     // 阅读器弹窗被关闭时不把结果显示到弹窗；结果统一出现在「翻译记录」侧栏
     runTranslationTask(task, { noDisplay: !Boolean(getPref("enablePopup")) });
   }

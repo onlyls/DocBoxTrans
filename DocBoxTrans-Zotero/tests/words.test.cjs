@@ -187,6 +187,24 @@ test("background readers never raise the Eudic main window after the lookup dela
   }
 });
 
+test("re-clicking a paragraph keeps the sidebar request and its completed translation", async t => {
+  const f = await setup(t, { enablePopup: false, reuseTranslation: false });
+  const text = "The same paragraph remains selected.";
+  const first = f.select(text);
+  assert.equal(first.status, "processing");
+  assert.equal(f.select(text), first);
+  await tick();
+  assert.equal(first.status, "success");
+  assert.equal(f.select(text), first);
+  assert.equal(first.result, "translated " + text);
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.store.count(), 1);
+  const elsewhere = f.select(text, 1);
+  assert.notEqual(elsewhere, first);
+  assert.notEqual(f.select("A different paragraph.", 1), elsewhere);
+  await tick();
+});
+
 test("re-rendering a word preserves a fallback request and does not repeat the lookup", async t => {
   const f = await setup(t, auto);
   const { reads } = mockWindows(f, null);
