@@ -1,5 +1,28 @@
 pref-title = DocBoxTrans
 
+pref-word-heading = Word lookup
+pref-word-skip =
+    .label = Exclude individual words from translation history
+pref-word-mode =
+    .value = Lookup mode
+pref-word-plugin =
+    .label = Current service (follow auto-translate)
+pref-word-eudic =
+    .label = Eudic
+pref-word-manual =
+    .label = Translate manually only
+pref-word-auto =
+    .label = Automatically open Eudic for words, independently of auto-translate
+pref-word-fallback =
+    .label = Use the current translation service if Eudic cannot open (charges may apply)
+pref-word-note = Only the selected word is sent. Eudic may take focus. Words do not use translation context.
+pref-eudic-choose =
+    .label = Choose eudic.exe
+pref-eudic-detect =
+    .label = Restore auto-detection
+pref-word-test =
+    .label = Test lookup (protein)
+
 service-llm = LLM
 service-google = Google
 service-bing = Bing

@@ -1,4 +1,6 @@
 import { config, homepage } from "../../package.json";
+import { FilePickerHelper } from "zotero-plugin-toolkit";
+import { eudicExecutable, launchEudic } from "./dictionaries/eudic";
 import { getString } from "../utils/locale";
 import { getPref, setPref } from "../utils/prefs";
 import { preferencesPaneId, registerServicePreferences } from "./servicePreferences";
@@ -24,6 +26,7 @@ export function registerPrefsScripts(win: Window) {
   addon.data.prefs.window = win;
   registerServicePreferences(win);
   bindYoudaoMode(win);
+  bindWordMode(win);
   bindSecretToggles(win);
   bindConnectionTests(win);
 }
@@ -91,6 +94,58 @@ function bindConnectionTest(
 function setTestResult(el: XUL.Label, text: string, color: string) {
   el.value = text;
   el.style.color = color;
+}
+
+function bindEudicPath(win: Window) {
+  if (!Zotero.isWin) return;
+  const element = (id: string) => win.document.getElementById(`${config.addonRef}-eudic${id}`);
+  const group = element("Windows"), location = element("Location");
+  if (!group || !location) return;
+  group.style.display = "";
+  const refresh = () => {
+    const file = eudicExecutable();
+    location.textContent = file ? file.path : getString("eudic-path-error");
+  };
+  element("Choose")?.addEventListener("command", async () => {
+    try {
+      const path = await new FilePickerHelper(getString("eudic-picker"), "open",
+        [["Eudic", "eudic.exe"]], undefined, win).open();
+      if (!path) return;
+      if (!eudicExecutable(path)) {
+        location.textContent = getString("eudic-path-error");
+        return;
+      }
+      setPref("eudicPath", path);
+      refresh();
+    } catch {
+      location.textContent = getString("eudic-path-error");
+    }
+  });
+  element("Detect")?.addEventListener("command", () => {
+    setPref("eudicPath", "");
+    refresh();
+  });
+  refresh();
+}
+
+function bindWordMode(win: Window) {
+  bindEudicPath(win);
+  const mode = win.document.querySelector(`#${config.addonRef}-wordMode`) as XUL.MenuList | null;
+  const options = win.document.getElementById(`${config.addonRef}-eudicOptions`);
+  if (!mode || !options) return;
+  const sync = (value: string) => { options.style.display = value === "eudic" ? "" : "none"; };
+  const initial = String(getPref("wordMode") || "plugin");
+  mode.setAttribute("value", initial);
+  sync(initial);
+  mode.addEventListener("command", () => {
+    const value = mode.value || mode.getAttribute("value") || "plugin";
+    setPref("wordMode", value);
+    sync(value);
+  });
+  bindConnectionTest(win, "word-test", "word-testResult", async () => {
+    const ok = launchEudic("protein");
+    return { ok, message: getString(ok ? "word-dispatched" : "word-unavailable") };
+  });
 }
 
 function bindYoudaoMode(win: Window) {

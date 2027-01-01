@@ -14,6 +14,8 @@ export interface HistoryRecord {
   sourceLanguage: string;
   /** 稳定服务 ID：llm / llm-* / google / bing / tencent / youdao / cnki。 */
   provider: string;
+  /** 旧模型记录及传统引擎没有配置版本。 */
+  configRevision?: string;
   /** 目标语言（记录时的 targetLanguage）。 */
   targetLanguage: string;
   /** 所属附件（PDF 等）的条目 id（阅读器 reader.itemID；上下文按篇隔离、历史去重也据此）。 */

@@ -2,6 +2,8 @@ import { getPref, setPref } from "../utils/prefs";
 import { getString } from "../utils/locale";
 
 export interface LlmProfile {
+  /** Opaque identity for translation settings. Assigned on migration or save. */
+  configRevision?: string;
   id: string;
   name: string;
   endpoint: string;
@@ -61,6 +63,7 @@ export function readServiceConfig(): ServiceConfig {
     const fields = ["id", "name", "endpoint", "apiKey", "model", "temperature", "systemPrompt"];
     if (data.version !== 1 || !Array.isArray(data.profiles) ||
       !data.profiles.every((p: any) => p && fields.every(k => typeof p[k] === "string") &&
+        (p.configRevision === undefined || (typeof p.configRevision === "string" && p.configRevision.length > 0)) &&
         typeof p.stream === "boolean" && (p.id === "llm" || /^llm-[\w-]+$/.test(p.id))) ||
       new Set(data.profiles.map((p: LlmProfile) => p.id)).size !== data.profiles.length ||
       !Array.isArray(data.visible) || !data.visible.every((id: unknown) => typeof id === "string") ||
@@ -83,6 +86,9 @@ export function visibleServiceIds(data = readServiceConfig()): string[] {
 }
 
 function commit(data: ServiceConfig): void {
+  for (const profile of data.profiles) {
+    profile.configRevision ??= Zotero.Utilities.randomString(16);
+  }
   data.visible = visibleServiceIds(data);
   // One JSON write keeps profiles, visibility and deleted names consistent.
   setPref(storageKey, JSON.stringify(data));
@@ -134,6 +140,13 @@ export function saveLlmProfile(profile: LlmProfile): void {
   const saved = { ...profile, name, endpoint: profile.endpoint.trim(),
     apiKey: profile.apiKey.trim(), model: profile.model.trim() };
   const index = data.profiles.findIndex(p => p.id === profile.id);
+  // Compare with persisted values, never trust a revision from a stale settings window.
+  const previous = data.profiles[index];
+  const unchanged = previous && previous.endpoint.trim() === saved.endpoint &&
+    previous.model.trim() === saved.model && previous.apiKey.trim() === saved.apiKey &&
+    previous.systemPrompt === saved.systemPrompt &&
+    Number(previous.temperature.trim() || "0.2") === Number(saved.temperature.trim() || "0.2");
+  saved.configRevision = unchanged ? previous.configRevision : undefined;
   if (index < 0) {
     data.profiles.push(saved);
     data.visible.push(saved.id);

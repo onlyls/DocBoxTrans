@@ -1,4 +1,9 @@
 pref("__prefsPrefix__.enableAuto", true);
+pref("__prefsPrefix__.skipWordHistory", true);
+pref("__prefsPrefix__.wordMode", "plugin");
+pref("__prefsPrefix__.eudicAuto", false);
+pref("__prefsPrefix__.eudicPath", "");
+pref("__prefsPrefix__.eudicFallback", true);
 pref("__prefsPrefix__.enablePopup", true);
 pref("__prefsPrefix__.translateSource", "llm");
 pref("__prefsPrefix__.targetLanguage", "zh-CN");

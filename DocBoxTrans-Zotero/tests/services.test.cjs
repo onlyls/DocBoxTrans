@@ -21,7 +21,10 @@ test("migration preserves every legacy parameter and llm identity without overwr
   const before = plain(f.serviceConfig.readServiceConfig());
   assert.equal(f.prefs["services.config"], undefined, "reading does not migrate implicitly");
   f.serviceConfig.initializeServiceConfig();
-  assert.deepEqual(plain(f.serviceConfig.readServiceConfig()), before);
+  const migrated = plain(f.serviceConfig.readServiceConfig());
+  assert.ok(migrated.profiles[0].configRevision);
+  delete migrated.profiles[0].configRevision;
+  assert.deepEqual(migrated, before);
   assert.equal(before.profiles[0].id, "llm");
   assert.equal(before.profiles[0].temperature, "0");
   assert.equal(before.profiles[0].stream, false);
@@ -124,12 +127,101 @@ test("real task pipeline isolates profiles' history reuse and context, including
   f.serviceConfig.saveLlmProfile({ ...profile, name: "Renamed model" });
   await f.tasks.runTranslationTask(second());
   assert.equal(calls.length, 2);
-  assert.equal(f.store.findBySource("same paragraph", 10, "llm", "zh-CN").translatedText, "test-model translation");
-  assert.equal(f.store.findBySource("same paragraph", 10, profile.id, "zh-CN").translatedText, "second-model translation");
+  const find = id => f.store.findBySource("same paragraph", 10, id, "zh-CN", f.registry.getById(id).configRevision);
+  assert.equal(find("llm").translatedText, "test-model translation");
+  assert.equal(find(profile.id).translatedText, "second-model translation");
   f.prefs.contextEnable = true;
   await f.tasks.runTranslationTask(f.tasks.createTask("next paragraph", 10, profile.id));
   assert.equal(calls[2].messages.filter(message => message.role === "assistant").length, 1);
   assert.equal(calls[2].messages.find(message => message.role === "assistant").content, "second-model translation");
+});
+
+const reply = content => ({ status: 200, response: { choices: [{ finish_reason: "stop", message: { content } }] } });
+
+test("editing translation parameters invalidates reuse while display changes preserve it", async t => {
+  const f = await fixture(t, { realServices: true, prefs: { reuseTranslation: true, "llm.stream": false } });
+  f.serviceConfig.initializeServiceConfig();
+  const profile = f.serviceConfig.readServiceConfig().profiles[0];
+  let calls = 0;
+  f.host.Zotero.HTTP.request = async () => reply("result " + ++calls);
+  const run = () => f.tasks.runTranslationTask(f.tasks.createTask("same paragraph", 10, "llm"));
+  await run();
+  for (const patch of [{ model: "new" }, { temperature: "0" }, { systemPrompt: "custom" },
+    { apiKey: "replacement-secret" }, { endpoint: "https://other.invalid/api" }]) {
+    const before = calls;
+    Object.assign(profile, patch);
+    f.serviceConfig.saveLlmProfile(profile);
+    assert.equal(await run(), true);
+    assert.equal(calls, before + 1);
+    await run();
+    assert.equal(calls, before + 1);
+  }
+  f.serviceConfig.saveLlmProfile({ ...profile, name: "Display", stream: true });
+  f.serviceConfig.setServiceVisible("llm", false);
+  f.serviceConfig.setServiceVisible("llm", true);
+  await run();
+  assert.equal(calls, 6);
+  assert.equal(f.store.count(), 6);
+  await f.store.flush();
+  assert.doesNotMatch(f.disk.text, /replacement-secret|other.invalid|custom/);
+});
+
+test("upgrading existing profiles preserves legacy tags and positions but only reuses versioned history after restart", async t => {
+  const f = await fixture(t, { realServices: true, prefs: { reuseTranslation: true, "llm.stream": false } });
+  f.prefs["services.config"] = JSON.stringify(f.serviceConfig.readServiceConfig());
+  f.serviceConfig.initializeServiceConfig();
+  const old = f.store.add("same paragraph", "legacy", "llm", "zh-CN", 10, { pageIndex: 8 });
+  f.store.addTag(old.id, "shared");
+  f.context.add(old, f.context.nextSeq(), f.context.getGeneration());
+  let calls = 0;
+  f.host.Zotero.HTTP.request = async (_, url, options) => {
+    calls++;
+    assert.equal(JSON.parse(options.body).messages.length, 2);
+    return reply("fresh");
+  };
+  await f.tasks.runTranslationTask(f.tasks.createTask("same paragraph", 10));
+  assert.equal(calls, 1);
+  f.prefs.contextEnable = true;
+  await f.tasks.runTranslationTask(f.tasks.createTask("different paragraph", 11));
+  assert.equal(calls, 2);
+  await f.store.flush();
+  const reopened = await fixture(t, { realServices: true, prefs: { ...f.prefs, contextEnable: false }, text: f.disk.text });
+  reopened.serviceConfig.initializeServiceConfig();
+  await reopened.store.ensureLoaded();
+  assert.equal(reopened.store.snapshotForFile(10).length, 2);
+  assert.equal(reopened.store.getById(old.id).position.pageIndex, 8);
+  assert.equal(reopened.store.getById(old.id).translatedText, "legacy");
+  reopened.host.Zotero.HTTP.request = async () => { calls++; return reply("unexpected"); };
+  const task = reopened.tasks.createTask("same paragraph", 10);
+  assert.equal(await reopened.tasks.runTranslationTask(task), true);
+  assert.equal(task.result, "fresh");
+  assert.deepEqual(plain(reopened.store.getById(task.recordId).tags), ["shared"]);
+  assert.equal(calls, 2);
+});
+
+test("endpoint edits isolate prior context and late replies in separate readers", async t => {
+  const f = await fixture(t, { realServices: true, prefs: { "llm.stream": false } });
+  f.serviceConfig.initializeServiceConfig();
+  const gate = deferred(), calls = [];
+  f.host.Zotero.HTTP.request = async (_, url, options) => {
+    calls.push({ url, messages: JSON.parse(options.body).messages.slice(1).map(m => m.content) });
+    return calls.length === 2 ? gate.promise : reply("result " + calls.length);
+  };
+  const run = (raw, reader) => f.tasks.runTranslationTask(f.tasks.createTask(raw, 10, "llm", undefined, undefined, reader));
+  await run("private paragraph", "A");
+  const pending = run("late paragraph", "A");
+  const endpoint = "https://other.invalid/api";
+  f.serviceConfig.saveLlmProfile({ ...f.serviceConfig.readServiceConfig().profiles[0], endpoint });
+  f.prefs.contextEnable = true;
+  await run("first paragraph", "B");
+  gate.resolve(reply("late answer"));
+  assert.equal(await pending, true);
+  await run("second paragraph", "B");
+  assert.deepEqual(calls.slice(2), [
+    { url: endpoint, messages: ["first paragraph"] },
+    { url: endpoint, messages: ["first paragraph", "result 3", "second paragraph"] },
+  ]);
+  assert.equal(f.store.count(), 4);
 });
 
 test("deleting a profile retains translated records, tags and its last display name", async t => {

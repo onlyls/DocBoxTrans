@@ -63,7 +63,7 @@ test("task pipeline owns state changes and notifies observers without calling UI
     assert.deepEqual(Object.keys(request).sort(), ["langfrom", "langto", "onProgress", "raw", "signal"]);
     return { text: "  translated  " };
   }));
-  const task = f.tasks.createTask("source", 10);
+  const task = f.tasks.createTask("source paragraph", 10);
   const unsubscribe = f.updates.subscribeTranslationUpdates(update => {
     states.push(task.status); snapshots.push(update.displayPopup);
   });
@@ -270,6 +270,22 @@ function versionButton(card, direction) {
   return card.querySelectorAll(".docboxtrans-history-version-button")
     .find(button => button.dataset.direction === String(direction));
 }
+
+test("the sidebar distinguishes legacy, previous and current configurations of one model", async t => {
+  const f = await fixture(t, { realPane: true, realServices: true });
+  f.serviceConfig.initializeServiceConfig();
+  const revision = f.registry.getById("llm").configRevision;
+  for (const id of [undefined, "abcdef012345", revision]) {
+    f.store.add("same", "translation", "llm", "zh-CN", 10, undefined, id);
+  }
+  const pane = mountPane(f, makeDocument());
+  assert.equal(pane.list.children.length, 1);
+  assert.ok(findText(pane.list, "service-llm · zh-CN"));
+  versionButton(pane.list.children[0], 1).dispatch("click");
+  assert.ok(findText(pane.list, "service-llm · history-previousConfig #abcdef · zh-CN"));
+  versionButton(pane.list.children[0], 1).dispatch("click");
+  assert.ok(findText(pane.list, "service-llm · history-previousConfig · zh-CN"));
+});
 
 test("same-source variants share a card with cyclic arrow icons beside the service label", async t => {
   const f = await fixture(t, { realPane: true });

@@ -3,7 +3,7 @@ import type { TranslationContext } from "./base";
 import { getString } from "../../utils/locale";
 import { getPref } from "../../utils/prefs";
 import { HttpStatusError, httpJson, httpText, truncate } from "../../utils/http";
-import { ChatCompletionStream } from "./chatStream";
+import { ChatCompletionStream, checkFinishReason } from "./chatStream";
 import { readServiceConfig, validateLlmParameters, type LlmProfile } from "../serviceConfig";
 
 /**
@@ -69,18 +69,11 @@ function buildBody(
 }
 
 function extractContent(res: any): string | null {
-  try {
-    const choices = res?.choices;
-    if (Array.isArray(choices) && choices.length > 0) {
-      const c0 = choices[0];
-      const content = c0?.message?.content;
-      if (typeof content === "string") return content.trim() || null;
-      if (typeof c0?.text === "string") return c0.text.trim() || null;
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  const choice = Array.isArray(res?.choices) ? res.choices[0] : undefined;
+  checkFinishReason(choice?.finish_reason);
+  const content = choice?.message?.content;
+  if (typeof content === "string") return content.trim() || null;
+  return typeof choice?.text === "string" ? choice.text.trim() || null : null;
 }
 
 function extractErrorFromResponse(res: any): string | null {
@@ -153,12 +146,13 @@ function translateWith(profile: LlmProfile): TranslateService["translate"] {
 
 /** Each instance captures its own parameters before the request starts. */
 export function createLlmService(profile: LlmProfile): TranslateService {
-  return { id: profile.id, type: "sentence", supportsContext: () => true,
+  return { id: profile.id, configRevision: profile.configRevision, type: "sentence", supportsContext: () => true,
     translate: translateWith(profile) };
 }
 
 export const LlmService: TranslateService = {
   id: "llm",
+  get configRevision() { return currentProfile().configRevision; },
   type: "sentence",
   supportsContext: () => true,
   translate: (data, context) => translateWith(currentProfile())(data, context),

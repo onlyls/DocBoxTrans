@@ -7,6 +7,7 @@ import { notifyTranslationUpdate } from "./translationEvents";
 import { TranslateError, type TranslationRequest } from "../modules/services/base";
 import { services } from "../modules/services";
 import { preprocessPdfText } from "./text";
+import { selectedWord } from "./wordDetection";
 
 /** 一次翻译任务（移植自 DocBoxTrans 的翻译管线，简化为阅读器划词场景）。 */
 export interface TranslateTask {
@@ -15,6 +16,8 @@ export interface TranslateTask {
   /** 待翻译原文。 */
   raw: string;
   originalRaw?: string;
+  word?: string;
+  dictionaryStatus?: "word-dispatched" | "word-unavailable" | "word-fallback";
   isPdf?: boolean;
   /** 流式中断时保留部分译文，错误和任务状态分别展示。 */
   partialResult?: string;
@@ -66,6 +69,7 @@ export function createTask(
     id: `${Zotero.Utilities.randomString()}-${Date.now()}`,
     type: "text",
     raw: trimmed,
+    word: selectedWord(trimmed),
     originalRaw,
     isPdf: pdf,
     result: "",
@@ -132,10 +136,11 @@ async function executeTask(
     return false;
   }
 
-  // 相同文本复用：命中同附件+同原文+同引擎+同目标语言的历史则直接返回，不重复发请求。
+  // 在请求前固定配置版本，避免旧响应进入新配置的历史及上下文。
+  const { configRevision } = service;
   // 上下文增强（且服务支持上下文）时不复用，避免返回与本篇上文不符的旧译文。
   if (
-    !options.force && Boolean(getPref("reuseTranslation")) &&
+    !task.word && !options.force && Boolean(getPref("reuseTranslation")) &&
     !(Boolean(getPref("contextEnable")) && service.supportsContext())
   ) {
     const hit = historyStore.findBySource(
@@ -143,6 +148,7 @@ async function executeTask(
       task.itemId,
       service.id,
       task.langto,
+      configRevision,
     );
     if (hit?.translatedText.trim()) {
       task.status = "success";
@@ -156,7 +162,7 @@ async function executeTask(
 
   // 上下文快照：仅当勾选「上下文增强翻译」且服务具备上下文能力时才携带
   let context: HistoryRecord[] = [];
-  if (Boolean(getPref("contextEnable")) && service.supportsContext()) {
+  if (!task.word && Boolean(getPref("contextEnable")) && service.supportsContext()) {
     context = translationContext.snapshot(
       task.itemId,
       service.id,
@@ -167,6 +173,7 @@ async function executeTask(
       // 必须先排除再计算预算，避免重复内容挤占有效参考的名额。
       (r) => r.sourceText === task.raw ||
         Boolean(task.combined && r.sourceText && task.raw.includes(r.sourceText)),
+      configRevision,
     );
   }
   const seq = translationContext.nextSeq();
@@ -214,17 +221,13 @@ async function executeTask(
       throw new TranslateError(getString("status-empty-result"));
     }
     task.result = result.text.trim();
-    // 先落历史，再把同一条记录交给上下文模块复用。
-    const rec: HistoryRecord = historyStore.add(
-      task.raw,
-      task.result,
-      service.id,
-      task.langto,
-      task.itemId,
-      task.position,
-    );
-    task.recordId = rec.id;
-    translationContext.add(rec, seq, gen);
+    if (!task.word || getPref("skipWordHistory") === false) {
+      const rec = historyStore.add(
+        task.raw, task.result, service.id, task.langto, task.itemId, task.position, configRevision,
+      );
+      task.recordId = rec.id;
+      if (!task.word) translationContext.add(rec, seq, gen);
+    }
     task.status = "success";
   } catch (e) {
     if (!isCurrent()) return false;

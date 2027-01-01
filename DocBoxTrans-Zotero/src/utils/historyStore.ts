@@ -88,6 +88,7 @@ function normalize(raw: any): HistoryRecord {
     createdAt: typeof raw?.createdAt === "string" ? raw.createdAt : "",
     sourceLanguage: typeof raw?.sourceLanguage === "string" ? raw.sourceLanguage : "auto",
     provider: typeof raw?.provider === "string" ? raw.provider : "",
+    configRevision: typeof raw?.configRevision === "string" ? raw.configRevision : undefined,
     targetLanguage: typeof raw?.targetLanguage === "string" ? raw.targetLanguage : "",
     itemId: typeof raw?.itemId === "number" ? raw.itemId : undefined,
     parentItemId: typeof raw?.parentItemId === "number" ? raw.parentItemId : undefined,
@@ -114,6 +115,7 @@ function sourceKey(rec: HistoryRecord): string {
     rec.itemId ?? -1,
     rec.sourceText,
     rec.provider.toLowerCase(),
+    rec.configRevision,
     rec.targetLanguage.toLowerCase(),
   ]);
 }
@@ -293,6 +295,7 @@ export function add(
   targetLang: string,
   itemId?: number,
   position?: RecordPosition,
+  configRevision?: string,
 ): HistoryRecord {
   const rec: HistoryRecord = {
     id: Zotero.Utilities.randomString(16),
@@ -301,6 +304,7 @@ export function add(
     createdAt: nowString(),
     sourceLanguage: "auto",
     provider: provider ?? "",
+    configRevision,
     targetLanguage: targetLang ?? "",
     itemId,
     parentItemId: deriveParentItemId(itemId),
@@ -439,6 +443,7 @@ export function findBySource(
   itemId: number | undefined,
   provider: string,
   targetLang: string,
+  configRevision?: string,
 ): HistoryRecord | undefined {
   if (!sourceText) return undefined;
   const key = itemId ?? -1;
@@ -448,7 +453,7 @@ export function findBySource(
     const r = records[i];
     if ((r.itemId ?? -1) !== key) continue;
     if (r.sourceText !== sourceText) continue;
-    if (!eq(r.provider, provider)) continue;
+    if (!eq(r.provider, provider) || r.configRevision !== configRevision) continue;
     if (!eq(r.targetLanguage, targetLang)) continue;
     return r;
   }

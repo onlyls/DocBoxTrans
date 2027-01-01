@@ -2,6 +2,7 @@ import { config } from "../package.json";
 import { KeyModifier } from "zotero-plugin-toolkit";
 import { initLocale } from "./utils/locale";
 import { getPref } from "./utils/prefs";
+import { cancelLookup, isLookupRefresh, routeWord, stopLookups } from "./modules/dictionaries";
 import { registerPrefsWindow, registerPrefsScripts } from "./modules/preferenceWindow";
 import { setDefaultPrefs } from "./modules/defaultPrefs";
 import { registerReaderInitializer } from "./modules/reader";
@@ -181,6 +182,7 @@ function onShutdown(): Promise<void> {
 
 async function shutdownAddon() {
   addon.data.alive = false;
+  stopLookups();
   unsubscribeServiceConfig?.();
   unsubscribeServiceConfig = undefined;
   disposeServicePreferences();
@@ -220,9 +222,10 @@ function onReaderPopupShow(
   event: _ZoteroTypes.Reader.EventParams<"renderTextSelectionPopup">,
 ) {
   const state = getReaderState(event.reader);
+  cancelLookup(state);
   buildReaderPopup(event);
 
-  if (!state.selectedText) {
+  if (isLookupRefresh(state, event.doc) || !state.selectedText) {
     updateReaderPopup();
     return;
   }
@@ -242,10 +245,11 @@ function onReaderPopupShow(
   // 非拼接模式：本次选区会产生新结果，取消「已清空」状态
   state.resultCleared = false;
   const task = createNewTaskFromSelection(state);
+  const routed = task && routeWord(state, task, event.doc);
   updateReaderPopup();
   // 侧栏「当前翻译」区需即时反映新选区（未翻译时先显示待翻译状态）
   refreshHistoryPanes();
-  if (task && Boolean(getPref("enableAuto")) && !state.autoTranslated) {
+  if (task && !routed && Boolean(getPref("enableAuto")) && !state.autoTranslated) {
     state.autoTranslated = true;
     // 阅读器弹窗被关闭时不把结果显示到弹窗；结果统一出现在「翻译记录」侧栏
     runTranslationTask(task, { noDisplay: !Boolean(getPref("enablePopup")) });

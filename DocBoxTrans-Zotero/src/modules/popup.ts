@@ -2,6 +2,7 @@ import { config } from "../../package.json";
 import { getString } from "../utils/locale";
 import { getPref, setPref } from "../utils/prefs";
 import { getLastTask } from "../utils/task";
+import { lookupWord } from "./dictionaries";
 import * as combineStore from "../utils/combineStore";
 import { pillStyle, applyDisabledStyle, PILL_PADDING_COMPACT } from "../utils/uiStyle";
 import { services } from "./services";
@@ -317,6 +318,14 @@ export function buildReaderPopup(
         ],
         ignoreIfExists: true,
       },
+      ...(getPref("wordMode") === "eudic" ? [{
+        tag: "button", namespace: "html", id: makeId(state, "dictionary"),
+        attributes: { type: "button" },
+        styles: { ...pillStyle("ghost", `${fs}px`, PILL_PADDING_COMPACT), display: "none" },
+        properties: { textContent: getString("word-lookup") },
+        listeners: [{ type: "click", listener: () => lookupWord(state) }],
+        ignoreIfExists: true,
+      }] : []),
       {
         // 主「翻译」按钮：拼合区有内容时显示计数（如「翻译（3）」）
         tag: "button",
@@ -414,6 +423,14 @@ export function updateReaderPopup(state?: ReaderState, progressOnly = false) {
 
   if (!progressOnly) updateCombineUI(state);
   const task = getLastTask(state.itemId, state.readerId);
+  const dictionary = popup.querySelector<HTMLButtonElement>(`#${makeId(state, "dictionary")}`);
+  const showLookup = task?.word && task.originalRaw === state.selectedText.trim() &&
+    !task.combined && !combineStore.getMode() && getPref("wordMode") === "eudic";
+  if (dictionary) {
+    dictionary.style.display = showLookup ? "" : "none";
+    dictionary.disabled = task?.status === "processing";
+  }
+  textarea.hidden = Boolean(showLookup && !task?.result);
   const status = popup.querySelector(`#${makeId(state, "status")}`);
   if (status) status.textContent = state.resultCleared ? "" : taskStatusText(task);
 

@@ -1,4 +1,5 @@
 import { config } from "../../../package.json";
+import { lookupWord } from "../dictionaries";
 import { getString } from "../../utils/locale";
 import * as historyStore from "../../utils/historyStore";
 import { getPref, setPref } from "../../utils/prefs";
@@ -73,7 +74,7 @@ function refreshCurrent(root: HTMLElement, doc: Document, onChanged: () => void)
   // 译文：完整展示、不做折叠（用户可在此直接阅读本次结果）
   const res = doc.createElement("div");
   res.className = `${config.addonRef}-history-result`;
-  res.textContent = cur && cur.result ? cur.result : getString("history-currentEmpty");
+  res.textContent = cur?.result || (cur?.dictionaryStatus ? cur.word : "") || getString("history-currentEmpty");
   res.style.cssText =
     "line-height:1.5;white-space:pre-wrap;word-break:break-word;" +
     "background:var(--fill-quaternary, rgba(127,127,127,.08));" +
@@ -192,6 +193,11 @@ function buildCombineArea(
   trBtn.className = `${config.addonRef}-history-translate`;
   if (count > 0) trBtn.title = getString("combine-translateTitle");
   row.appendChild(trBtn);
+  if (state && task?.word && !task.combined && !combineStore.getMode() && getPref("wordMode") === "eudic") {
+    const lookup = pillBtn(doc, getString("word-lookup"), "ghost", () => lookupWord(state));
+    lookup.disabled = task.status === "processing";
+    row.appendChild(lookup);
+  }
   const force = pillBtn(doc, getString("popup-force"), "ghost", () => {
     void forceRetranslate(state, getLastTask(scope.id, state?.readerId));
   });

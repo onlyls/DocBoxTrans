@@ -1,5 +1,28 @@
 pref-title = DocBoxTrans
 
+pref-word-heading = 单词查询
+pref-word-skip =
+    .label = 单个单词不保存到翻译历史
+pref-word-mode =
+    .value = 查询方式
+pref-word-plugin =
+    .label = 当前翻译服务（跟随自动翻译）
+pref-word-eudic =
+    .label = 欧路词典
+pref-word-manual =
+    .label = 仅手动翻译
+pref-word-auto =
+    .label = 选中单词后自动调用欧路（独立于自动翻译）
+pref-word-fallback =
+    .label = 无法启动欧路时使用当前翻译服务（可能产生费用）
+pref-word-note = 仅发送选中的单词。欧路可能切换到前台。单词查询不参与上下文增强。
+pref-eudic-choose =
+    .label = 选择 eudic.exe
+pref-eudic-detect =
+    .label = 恢复自动检测
+pref-word-test =
+    .label = 测试查词（protein）
+
 service-llm = 大模型
 service-google = 谷歌
 service-bing = 必应

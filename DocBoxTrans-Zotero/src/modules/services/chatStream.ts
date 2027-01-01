@@ -1,6 +1,13 @@
 import { TranslateError } from "./base";
 import { getString } from "../../utils/locale";
 
+/** Some compatible endpoints omit finish_reason. Explicit non-stop reasons are failures. */
+export function checkFinishReason(reason: unknown): void {
+  if (reason != null && reason !== "stop") {
+    throw new TranslateError(getString("status-stream-incomplete"));
+  }
+}
+
 /** 增量解析 Chat Completions SSE，忽略推理字段，只输出可见译文。 */
 export class ChatCompletionStream {
   private pending = "";
@@ -31,9 +38,7 @@ export class ChatCompletionStream {
     this.pending = "";
     this.dispatch();
     if (!this.done && !this.finishReason) throw new TranslateError(getString("status-stream-incomplete"));
-    if (this.finishReason && this.finishReason !== "stop") {
-      throw new TranslateError(getString("status-stream-incomplete"));
-    }
+    checkFinishReason(this.finishReason);
     return this.text;
   }
 

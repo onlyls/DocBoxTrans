@@ -181,7 +181,7 @@ test("older responses cannot overwrite a newer task or enter history/context", a
     oldSignal = task.signal; return { text: await old.promise };
   }));
   f.services.set("bing", translationService("bing", async task => { return { text: await newer.promise }; }));
-  const first = f.tasks.createTask("source", 10, "llm", undefined, undefined, "reader-a");
+  const first = f.tasks.createTask("source paragraph", 10, "llm", undefined, undefined, "reader-a");
   const firstRun = f.tasks.runTranslationTask(first);
   const second = f.actions.rerunWith(first, { service: "bing" });
   const secondRun = f.tasks.runTranslationTask(second);
@@ -194,14 +194,14 @@ test("older responses cannot overwrite a newer task or enter history/context", a
   assert.equal(first.status, "cancelled");
   assert.equal(f.store.count(), 1);
   assert.equal(f.context.getCount(), 1);
-  assert.equal(f.store.findBySource("source", 10, "llm", "zh-CN"), undefined);
+  assert.equal(f.store.findBySource("source paragraph", 10, "llm", "zh-CN"), undefined);
 });
 
 test("duplicate starts of the same task share the in-flight request", async t => {
   const f = await fixture(t);
   const gate = deferred(); let calls = 0;
   f.services.set("llm", translationService("llm", async task => { calls++; return { text: await gate.promise }; }));
-  const task = f.tasks.createTask("source", 10);
+  const task = f.tasks.createTask("source paragraph", 10);
   const first = f.tasks.runTranslationTask(task), second = f.tasks.runTranslationTask(task);
   assert.equal(first, second);
   assert.equal(calls, 1);

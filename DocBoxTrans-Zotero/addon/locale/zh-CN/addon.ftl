@@ -1,4 +1,12 @@
 pref-title = DocBoxTrans
+word-fallback = 欧路未能启动，已改用当前翻译服务。
+
+eudic-picker = 选择 eudic.exe
+eudic-path-error = 未找到可用的欧路程序，请选择本机安装目录中的 eudic.exe。
+
+word-lookup = 欧路查词
+word-dispatched = 已向欧路词典发送查词请求。
+word-unavailable = 无法启动欧路词典，请检查安装或改用插件翻译。
 
 service-llm = 大模型
 service-google = 谷歌
@@ -70,7 +78,8 @@ popup-cancel = 取消
 popup-force = 强制重译
 popup-force-title = 跳过历史译文复用，重新发送翻译请求
 status-cancelled-partial = 已取消，部分译文已保留，尚未写入历史。
-status-stream-incomplete = 译文流未完整结束，请重试。
+status-stream-incomplete = 译文不完整，请重试。
+history-previousConfig = 旧配置
 status-stream-invalid = 翻译服务返回了无法解析的流式响应。
 combine-moveUp = 上移片段
 combine-moveDown = 下移片段

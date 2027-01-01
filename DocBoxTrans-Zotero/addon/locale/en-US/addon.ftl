@@ -1,4 +1,12 @@
 pref-title = DocBoxTrans
+word-fallback = Eudic could not start. Using the current translation service.
+
+eudic-picker = Choose eudic.exe
+eudic-path-error = Eudic unavailable. Choose eudic.exe in your local installation folder.
+
+word-lookup = Look up in Eudic
+word-dispatched = Lookup sent to Eudic.
+word-unavailable = Cannot open Eudic. Check the installation or use plugin translation.
 
 service-llm = LLM
 service-google = Google
@@ -70,7 +78,8 @@ popup-cancel = Cancel
 popup-force = Retranslate
 popup-force-title = Send a new request without reusing a saved translation
 status-cancelled-partial = Cancelled. Partial translation kept; it has not been saved.
-status-stream-incomplete = The translation stream ended before completion. Please retry.
+status-stream-incomplete = The translation is incomplete. Please retry.
+history-previousConfig = Previous settings
 status-stream-invalid = The service returned an invalid streaming response.
 combine-moveUp = Move fragment up
 combine-moveDown = Move fragment down

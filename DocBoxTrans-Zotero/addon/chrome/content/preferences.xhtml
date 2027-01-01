@@ -160,6 +160,36 @@
     </html:div>
   </html:section>
   <html:section id="__addonRef__-panel-reading" role="tabpanel" aria-labelledby="__addonRef__-tab-reading" hidden="hidden">
+    <groupbox>
+      <label><html:h2 data-l10n-id="pref-word-heading"></html:h2></label>
+      <checkbox id="__addonRef__-skipWordHistory" native="true" preference="__prefsPrefix__.skipWordHistory" data-l10n-id="pref-word-skip"/>
+      <hbox align="center">
+        <label data-l10n-id="pref-word-mode"></label>
+        <menulist id="__addonRef__-wordMode" native="true">
+          <menupopup>
+            <menuitem data-l10n-id="pref-word-plugin" value="plugin"/>
+            <menuitem data-l10n-id="pref-word-eudic" value="eudic"/>
+            <menuitem data-l10n-id="pref-word-manual" value="manual"/>
+          </menupopup>
+        </menulist>
+      </hbox>
+      <vbox id="__addonRef__-eudicOptions">
+        <vbox id="__addonRef__-eudicWindows" style="display:none">
+          <hbox align="center">
+            <button id="__addonRef__-eudicChoose" data-l10n-id="pref-eudic-choose"></button>
+            <button id="__addonRef__-eudicDetect" data-l10n-id="pref-eudic-detect"></button>
+          </hbox>
+          <html:div id="__addonRef__-eudicLocation" style="overflow-wrap:anywhere" role="status"></html:div>
+        </vbox>
+        <checkbox id="__addonRef__-eudicAuto" native="true" preference="__prefsPrefix__.eudicAuto" data-l10n-id="pref-word-auto"/>
+        <checkbox id="__addonRef__-eudicFallback" native="true" preference="__prefsPrefix__.eudicFallback" data-l10n-id="pref-word-fallback"/>
+        <html:p data-l10n-id="pref-word-note"></html:p>
+        <hbox align="center">
+          <button id="__addonRef__-word-test" data-l10n-id="pref-word-test"></button>
+          <label id="__addonRef__-word-testResult"></label>
+        </hbox>
+      </vbox>
+    </groupbox>
     <checkbox id="__addonRef__-preprocessText" data-l10n-id="pref-preprocessText"
       native="true" preference="__prefsPrefix__.preprocessText" />
   <groupbox>

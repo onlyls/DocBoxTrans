@@ -47,7 +47,8 @@ function buildItem(
   const meta = doc.createElement("div");
   meta.style.cssText =
     "flex:0 1 auto;min-width:0;font-size:0.8em;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
-  meta.textContent = `${providerName(rec.provider)} · ${rec.targetLanguage}`;
+  meta.textContent = `${providerName(rec)} · ${rec.targetLanguage}`;
+  meta.title = meta.textContent;
   source.appendChild(meta);
 
   // 有原文位置时，点击「服务来源」区域跳回该原文在文档中的位置
@@ -227,8 +228,13 @@ function shortDate(createdAt: string): string {
   return `${m[1].slice(2)}/${Number(m[2])}/${Number(m[3])}`;
 }
 
-function providerName(id: string): string {
-  return services.getDisplayName(id);
+function providerName(rec: HistoryRecord): string {
+  const name = services.getDisplayName(rec.provider);
+  if (rec.provider !== "llm" && !rec.provider.startsWith("llm-")) return name;
+  const current = services.getById(rec.provider)?.configRevision;
+  if (current === rec.configRevision) return name;
+  const suffix = rec.configRevision ? " #" + rec.configRevision.slice(0, 6) : "";
+  return `${name} · ${getString("history-previousConfig")}${suffix}`;
 }
 
 /** 点击记录「服务来源」区域：跳回该原文在文档中的位置（找不到已打开的阅读器则新开）。 */

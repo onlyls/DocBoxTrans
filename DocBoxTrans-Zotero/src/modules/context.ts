@@ -54,6 +54,7 @@ class TranslationContextStore {
     const sameVersion = (entry: Entry) => entry.rec.itemId === rec.itemId &&
       entry.rec.sourceText === rec.sourceText &&
       equalsIgnoreCase(entry.rec.provider, rec.provider) &&
+      entry.rec.configRevision === rec.configRevision &&
       equalsIgnoreCase(entry.rec.targetLanguage, rec.targetLanguage);
     if (this.entries.some((entry) => sameVersion(entry) && entry.seq > seq)) return;
     this.entries = this.entries.filter((entry) => !sameVersion(entry));
@@ -79,6 +80,7 @@ class TranslationContextStore {
     maxItems: number,
     maxChars: number,
     exclude?: (rec: Readonly<HistoryRecord>) => boolean,
+    configRevision?: string,
   ): HistoryRecord[] {
     const result: HistoryRecord[] = [];
     if (this.entries.length === 0) return result;
@@ -97,7 +99,7 @@ class TranslationContextStore {
       const r = this.entries[i].rec;
       if (!r) continue;
       if ((r.itemId ?? -1) !== key) continue;
-      if (!equalsIgnoreCase(r.provider, prov)) continue;
+      if (!equalsIgnoreCase(r.provider, prov) || r.configRevision !== configRevision) continue;
       if (!equalsIgnoreCase(r.targetLanguage, target)) continue;
       if (!r.sourceText?.trim() || !r.translatedText?.trim()) continue;
       if (exclude?.(r)) continue;

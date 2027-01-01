@@ -8,6 +8,11 @@ declare namespace _ZoteroTypes {
   interface Prefs {
     PluginPrefsMap: {
       "enableAuto": boolean;
+      "skipWordHistory": boolean;
+      "wordMode": string;
+      "eudicAuto": boolean;
+      "eudicPath": string;
+      "eudicFallback": boolean;
       "enablePopup": boolean;
       "translateSource": string;
       "targetLanguage": string;

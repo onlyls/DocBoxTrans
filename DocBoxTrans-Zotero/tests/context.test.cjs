@@ -19,6 +19,18 @@ function captureLlm(f) {
   return bodies;
 }
 const sources = records => Array.from(records, r => r.sourceText);
+
+test("same-source configuration variants stay separate and do not consume one another's budget", async t => {
+  const f = await fixture(t);
+  for (const configRevision of ["A", "B", undefined]) {
+    add(f, record("same", { configRevision, translatedText: configRevision || "legacy" }));
+  }
+  for (const revision of ["A", "B", undefined]) {
+    const result = f.context.snapshot(10, "llm", "zh-CN", 1, 50, undefined, revision);
+    assert.equal(result.length, 1);
+    assert.equal(result[0].translatedText, revision || "legacy");
+  }
+});
 const userMessages = body => body.messages.filter(m => m.role === "user").map(m => m.content);
 
 test("context skips oversized pairs and continues filling the remaining budget in chronological order", async t => {
@@ -134,8 +146,8 @@ test("Youdao auto mode carries filtered context in prompt and respects the disab
       : { status: 200, response: { errorCode: "0", translation: ["普通译文"] } };
   };
   add(f, record("youdao reference", { provider: "youdao" }));
-  add(f, record("current", { provider: "youdao" }));
-  await f.tasks.runTranslationTask(f.tasks.createTask("current", 10, "youdao"));
+  add(f, record("current paragraph", { provider: "youdao" }));
+  await f.tasks.runTranslationTask(f.tasks.createTask("current paragraph", 10, "youdao"));
   assert.match(calls[0].url, /llm-trans/);
   assert.match(calls[0].params.get("prompt"), /youdao reference/);
   assert.doesNotMatch(calls[0].params.get("prompt"), /current/);

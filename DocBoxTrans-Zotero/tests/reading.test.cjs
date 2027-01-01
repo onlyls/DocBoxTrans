@@ -140,6 +140,27 @@ test("stream errors and premature endings preserve partial text but do not write
   }
 });
 
+test("incomplete JSON never enters history or context, even on stream fallback", async t => {
+  for (const stream of [false, true]) for (const finish_reason of ["length", "content_filter"]) {
+    const f = await fixture(t, { realServices: true, prefs: { "llm.stream": stream } });
+    f.serviceConfig.initializeServiceConfig();
+    let calls = 0;
+    f.host.Zotero.HTTP.request = async (_, url, options) => {
+      calls++;
+      assert.equal(JSON.parse(options.body).stream, stream);
+      const response = { choices: [{ finish_reason, message: { content: "partial" } }] };
+      return { status: 200, response, responseText: JSON.stringify(response) };
+    };
+    const task = f.tasks.createTask("source paragraph", 10);
+    assert.equal(await f.tasks.runTranslationTask(task), false);
+    assert.equal(task.status, "fail");
+    assert.match(task.error, /status-stream-incomplete/);
+    assert.equal(calls, 1);
+    assert.equal(f.store.count(), 0);
+    assert.equal(f.context.getCount(), 0);
+  }
+});
+
 test("compatible services can return JSON to a streaming request without a second request", async t => {
   const f = await fixture(t), requests = streamingServer(f);
   const task = f.tasks.createTask("source", 10), run = f.tasks.runTranslationTask(task);
@@ -167,10 +188,10 @@ test("streaming can be disabled and HTTP errors do not trigger a paid replay", a
 
 test("force retranslation bypasses reuse while preserving stable history ID and tags", async t => {
   const f = await fixture(t, { prefs: { reuseTranslation: true } });
-  const saved = f.store.add("source", "cached", "llm", "zh-CN", 10);
+  const saved = f.store.add("source paragraph", "cached", "llm", "zh-CN", 10);
   f.store.addTag(saved.id, "important"); let calls = 0;
   f.services.set("llm", translationService("llm", async () => { calls++; return { text: "fresh" }; }));
-  const task = f.tasks.createTask("source", 10);
+  const task = f.tasks.createTask("source paragraph", 10);
   assert.equal(await f.tasks.runTranslationTask(task), true);
   assert.equal(task.result, "cached"); assert.equal(calls, 0);
   const fresh = f.actions.rerunWith(task, { force: true });
@@ -272,7 +293,7 @@ test("completed tasks ignore late progress callbacks", async t => {
   f.services.set("llm", translationService("llm", async request => {
     progress = request.onProgress; progress("partial"); return { text: "complete" };
   }));
-  const task = f.tasks.createTask("source", 10);
+  const task = f.tasks.createTask("source paragraph", 10);
   assert.equal(await f.tasks.runTranslationTask(task), true);
   progress("late progress");
   assert.equal(task.result, "complete");
@@ -296,12 +317,41 @@ test("an unavailable popup cannot block progress in another reader's sidebar", a
   await f.hooks.onShutdown();
 });
 
+test("manual Eudic buttons coexist with plugin translation in the popup and sidebar", async t => {
+  const f = await fixture(t, { realPane: true, prefs: { wordMode: "eudic", eudicAuto: false } });
+  const window = makeDocument("a"), reader = makeReader("a", 10, window.win);
+  f.host.Zotero.Reader._readers = [reader];
+  const urls = [];
+  f.host.Zotero.launchURL = url => urls.push(url);
+  f.services.set("llm", translationService("llm", async () => ({ text: "answer" })));
+  await f.hooks.onStartup();
+  const state = f.readerState.getReaderState(reader);
+  state.selectedText = "don't";
+  const root = mountPane(f, window), popup = mountPopup(f, window, reader);
+  f.hooks.onReaderPopupShow({ reader, doc: window.doc, append() {} });
+  assert.equal(f.tasks.getLastTask(10).status, "waiting");
+  assert.equal(popup.querySelector("textarea").hidden, true);
+  assert.equal(findButton(popup, "word-lookup").parentElement, findButton(popup, "popup-translate").parentElement);
+  assert.equal(urls.length, 0);
+  findButton(popup, "word-lookup").dispatch("click");
+  assert.match(root.textContent, /word-dispatched/);
+  assert.equal(popup.querySelector("textarea").hidden, true);
+  findButton(root, "word-lookup").dispatch("click");
+  assert.deepEqual(urls, ["eudic://dict/don%27t", "eudic://dict/don%27t"]);
+  findButton(popup, "popup-translate").dispatch("click");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(popup.querySelector("textarea").value, "answer");
+  assert.equal(popup.querySelector("textarea").hidden, false);
+  assert.equal(f.store.count(), 0);
+  await f.hooks.onShutdown();
+});
+
 test("popup and sidebar share reorder controls and the forced-retranslation action", async t => {
   const f = await fixture(t, { realPane: true }), window = makeDocument("a");
   const reader = makeReader("a", 10, window.win); f.host.Zotero.Reader._readers = [reader];
-  const state = f.readerState.getReaderState(reader); state.selectedText = "source";
+  const state = f.readerState.getReaderState(reader); state.selectedText = "source paragraph";
   f.services.set("llm", translationService("llm", async () => ({ text: "translated" })));
-  const saved = f.store.add("source", "cached", "llm", "zh-CN", 10); f.prefs.reuseTranslation = true;
+  const saved = f.store.add("source paragraph", "cached", "llm", "zh-CN", 10); f.prefs.reuseTranslation = true;
   const root = mountPane(f, window), popup = mountPopup(f, window, reader);
   await f.hooks.onStartup();
   await f.tasks.runTranslationTask(f.actions.createNewTaskFromSelection(state));

@@ -29,6 +29,7 @@ export type TranslationContext = readonly Readonly<HistoryRecord>[];
 export interface TranslateService {
   /** 稳定服务 ID：llm / llm-* / google / bing / tencent / youdao / cnki。 */
   id: string;
+  readonly configRevision?: string;
   /** 服务类型，本插件当前只有整句翻译。 */
   type: "sentence";
   /**
